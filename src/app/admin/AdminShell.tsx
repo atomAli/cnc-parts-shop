@@ -21,6 +21,7 @@ import {
   Receipt,
   BookOpen,
   PenLine,
+  Bot,
 } from "lucide-react";
 import { signOut } from "next-auth/react";
 import type { LucideIcon } from "lucide-react";
@@ -40,6 +41,7 @@ const menuItems: MenuItem[] = [
   { href: "/admin/users", label: "کاربران", icon: Users },
   { href: "/admin/banners", label: "بنرها", icon: Image },
   { href: "/admin/blog", label: "وبلاگ", icon: PenLine },
+  { href: "/admin/agent-control", label: "کنترل ایجنت", icon: Bot },
 ];
 
 function navClass(item: MenuItem, isActive: boolean) {
