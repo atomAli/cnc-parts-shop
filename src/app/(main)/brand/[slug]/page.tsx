@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import { unstable_cache } from "next/cache";
 import { notFound } from "next/navigation";
 import prisma from "@/lib/prisma";
-import { getProductListData } from "@/lib/product-list";
+import { getCachedProductListData } from "@/lib/cached-listing";
 import { SITE_URL, catalogTitle } from "@/lib/site";
 import SeoListing from "@/components/seo/SeoListing";
 
@@ -10,15 +11,20 @@ type Props = {
   searchParams: Promise<{ page?: string }>;
 };
 
-async function loadBrand(slug: string) {
-  return prisma.brand.findFirst({
-    where: {
-      slug,
-      name: { not: "غیره" },
-      products: { some: { active: true } },
-    },
-    select: { name: true, slug: true, _count: { select: { products: true } } },
-  });
+function loadBrand(slug: string) {
+  return unstable_cache(
+    () =>
+      prisma.brand.findFirst({
+        where: {
+          slug,
+          name: { not: "غیره" },
+          products: { some: { active: true } },
+        },
+        select: { name: true, slug: true, _count: { select: { products: true } } },
+      }),
+    ["brand", slug],
+    { revalidate: 3600, tags: ["catalog"] }
+  )();
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -45,7 +51,7 @@ export default async function BrandPage({ params, searchParams }: Props) {
   const brand = await loadBrand(slug);
   if (!brand || brand._count.products < 2) notFound();
 
-  const data = await getProductListData({ brand: slug, page });
+  const data = await getCachedProductListData({ brand: slug, page });
   const path = `/brand/${encodeURI(slug)}`;
   const crumbs = [
     { name: "خانه", href: "/" },

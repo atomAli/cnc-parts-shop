@@ -1,7 +1,9 @@
+import { unstable_cache } from "next/cache";
 import prisma from "@/lib/prisma";
 
-export async function getAllCategoriesIndex(): Promise<Map<string, string[]>> {
-  const all = await prisma.category.findMany({ select: { id: true, parentId: true } });
+type CategoryRow = { id: string; parentId: string | null };
+
+function buildIndex(all: CategoryRow[]): Map<string, string[]> {
   const childrenByParent = new Map<string, string[]>();
   for (const c of all) {
     if (!c.parentId) continue;
@@ -10,6 +12,24 @@ export async function getAllCategoriesIndex(): Promise<Map<string, string[]>> {
     childrenByParent.set(c.parentId, arr);
   }
   return childrenByParent;
+}
+
+export async function getAllCategoriesIndex(): Promise<Map<string, string[]>> {
+  const all = await prisma.category.findMany({ select: { id: true, parentId: true } });
+  return buildIndex(all);
+}
+
+// کش فقط ردیف‌های خام را نگه می‌دارد؛ Map بعد از سریالایز شدن به آبجکت ساده
+// تبدیل می‌شود، بنابراین ساخت Map را بعد از خواندن کش انجام می‌دهیم.
+const getCachedCategoryRows = unstable_cache(
+  () => prisma.category.findMany({ select: { id: true, parentId: true } }),
+  ["categories-index-rows"],
+  { revalidate: 3600, tags: ["catalog"] }
+);
+
+/** درخت دستهها کم تغییر میکند؛ کش یکساعته مانع تکرار کوئری در هر درخواست میشود. */
+export async function getCachedCategoriesIndex(): Promise<Map<string, string[]>> {
+  return buildIndex(await getCachedCategoryRows());
 }
 
 export function collectDescendantIds(childrenByParent: Map<string, string[]>, rootId: string): string[] {

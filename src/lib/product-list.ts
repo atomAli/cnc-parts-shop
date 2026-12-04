@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
-import { getAllCategoriesIndex, collectDescendantIds } from "@/lib/category-tree";
+import { getCachedCategoriesIndex, collectDescendantIds } from "@/lib/category-tree";
 import { getSearchCandidates, rankProducts } from "@/lib/search-catalog";
 import { normalizeFa } from "@/lib/search";
 import { kWFromName } from "@/lib/kw";
@@ -63,9 +63,19 @@ const productInclude = {
   images: { where: { isPrimary: true }, take: 1 },
 } satisfies Prisma.ProductInclude;
 
-type Row = Prisma.ProductGetPayload<{ include: typeof productInclude }>;
+/** فیلدهای مشترکِ نتیجهٔ کامل و نتیجهٔ سبک جستجو. */
+type ListRow = {
+  id: string;
+  name: string;
+  slug: string;
+  price: number;
+  isMeter: boolean | null;
+  brand: { name: string } | null;
+  category: { name: string; slug: string; order: number } | null;
+  images: { url: string }[];
+};
 
-function toListItem(p: Row): ListProduct {
+function toListItem(p: ListRow): ListProduct {
   const local = localImages(p.slug, true);
   const image = local?.[0]?.url || p.images[0]?.url || "";
   return {
@@ -118,7 +128,7 @@ export async function getFilterNames(filters: ProductListFilters): Promise<Filte
 async function getCategoryIds(slug: string): Promise<string[]> {
   const cat = await prisma.category.findUnique({ where: { slug }, select: { id: true } });
   if (!cat) return [];
-  const index = await getAllCategoriesIndex();
+  const index = await getCachedCategoriesIndex();
   return [cat.id, ...collectDescendantIds(index, cat.id)];
 }
 
@@ -128,15 +138,15 @@ export async function getProductListData(filters: ProductListFilters): Promise<P
   const where: Prisma.ProductWhereInput = { active: true };
 
   const activeSlug = sub || category;
+  const ids = activeSlug ? await getCategoryIds(activeSlug) : [];
   if (activeSlug) {
-    const ids = await getCategoryIds(activeSlug);
     if (!ids.length) where.id = { in: [] };
     else where.categoryId = { in: ids };
   }
   if (brand) where.brand = { slug: brand };
 
   const nq = normalizeFa(q || "");
-  let rows: Row[] = [];
+  let rows: ListRow[] = [];
   let total = 0;
 
   if (nq) {
@@ -178,7 +188,7 @@ export async function getProductListData(filters: ProductListFilters): Promise<P
     }),
     activeSlug
       ? prisma.brand.findMany({
-          where: { products: { some: { categoryId: { in: await getCategoryIds(activeSlug) } } } },
+          where: { products: { some: { categoryId: { in: ids } } } },
           select: {
             id: true,
             name: true,

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { requireAdmin, unauthorized } from "@/lib/admin-auth";
 import prisma from "@/lib/prisma";
 import { recordPriceChange } from "@/lib/price-history";
@@ -80,6 +81,7 @@ export async function PUT(
     include: { category: true, brand: true, images: { orderBy: { order: "asc" } } },
   });
 
+  revalidateTag("catalog", "max");
   return NextResponse.json(updated);
 }
 
@@ -103,5 +105,6 @@ export async function DELETE(
   await prisma.productImage.deleteMany({ where: { productId: id } });
   await prisma.product.delete({ where: { id } });
 
+  revalidateTag("catalog", "max");
   return NextResponse.json({ success: true });
 }

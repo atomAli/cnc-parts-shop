@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { requireAdmin, unauthorized } from "@/lib/admin-auth";
 import prisma from "@/lib/prisma";
 import { recordPriceChange } from "@/lib/price-history";
@@ -129,5 +130,6 @@ export async function POST(req: NextRequest) {
     discountPrice: body.discountPrice || null,
   });
 
+  revalidateTag("catalog", "max");
   return NextResponse.json(product, { status: 201 });
 }

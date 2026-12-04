@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import { unstable_cache } from "next/cache";
 import { notFound, permanentRedirect } from "next/navigation";
 import prisma from "@/lib/prisma";
-import { getProductListData } from "@/lib/product-list";
+import { getCachedProductListData, getCachedSubcategories } from "@/lib/cached-listing";
 import { getCategoryIntro } from "@/lib/category-copy";
 import { categoryPath } from "@/lib/category-url";
 import { SITE_URL, catalogTitle } from "@/lib/site";
@@ -20,11 +21,16 @@ const categorySelect = {
   parent: { select: { id: true, name: true, slug: true } },
 } as const;
 
-async function loadCategory(slug: string) {
-  return prisma.category.findFirst({
-    where: { slug, active: true },
-    select: categorySelect,
-  });
+function loadCategory(slug: string) {
+  return unstable_cache(
+    () =>
+      prisma.category.findFirst({
+        where: { slug, active: true },
+        select: categorySelect,
+      }),
+    ["category", slug],
+    { revalidate: 3600, tags: ["catalog"] }
+  )();
 }
 
 type CategoryRow = NonNullable<Awaited<ReturnType<typeof loadCategory>>>;
@@ -114,17 +120,13 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   const subBaseSlug = category.parent?.slug ?? category.slug;
 
   const [data, subcategories] = await Promise.all([
-    getProductListData({
+    getCachedProductListData({
       category: subBaseSlug,
       sub: isSub ? category.slug : undefined,
       brand,
       page,
     }),
-    prisma.category.findMany({
-      where: { parentId: category.parentId ?? category.id, active: true },
-      select: { name: true, slug: true },
-      orderBy: { order: "asc" },
-    }),
+    getCachedSubcategories(category.parentId ?? category.id),
   ]);
 
   const intro = getCategoryIntro({

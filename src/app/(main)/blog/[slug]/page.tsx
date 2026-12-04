@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { unstable_cache } from "next/cache";
 import { notFound, permanentRedirect } from "next/navigation";
 import Link from "next/link";
 import prisma from "@/lib/prisma";
@@ -20,8 +21,45 @@ const INTERACTIVE_SPINDLE_SLUG =
 const LEGACY_SPINDLE_SLUG =
   "راهنمای-خرید-اسپیندل-آب-خنک-در-ایران-از-توان-و-دور-تا-مدار-خنکاری";
 
+export const revalidate = 3600;
+
+/**
+ * unstable_cache مقادیر را سریالایز میکند و Date به رشته تبدیل میشود؛
+ * برای همین خروجی را رشته میگیریم و موقع استفاده دوباره Date میسازیم.
+ */
+const getCachedPost = (slug: string) =>
+  unstable_cache(
+    async () => {
+      const post = await prisma.blogPost.findFirst({
+        where: { slug, published: true },
+      });
+      if (!post) return null;
+      return {
+        ...post,
+        createdAt: post.createdAt.toISOString(),
+        updatedAt: post.updatedAt.toISOString(),
+      };
+    },
+    ["blog-post", slug],
+    { revalidate: 3600, tags: ["blog"] }
+  )();
+
 async function getPost(slug: string) {
-  return prisma.blogPost.findFirst({ where: { slug, published: true } });
+  const post = await getCachedPost(slug);
+  if (!post) return null;
+  return {
+    ...post,
+    createdAt: new Date(post.createdAt),
+    updatedAt: new Date(post.updatedAt),
+  };
+}
+
+export async function generateStaticParams() {
+  const posts = await prisma.blogPost.findMany({
+    where: { published: true },
+    select: { slug: true },
+  });
+  return posts.map((p) => ({ slug: p.slug }));
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

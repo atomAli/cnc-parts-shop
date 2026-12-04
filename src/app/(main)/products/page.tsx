@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { getFilterNames, getProductListData, type FilterNames, type ProductListFilters } from "@/lib/product-list";
+import { getCachedFilterNames, getCachedProductListData } from "@/lib/cached-listing";
+import type { FilterNames, ProductListFilters } from "@/lib/product-list";
 import { getCategoryCopy } from "@/lib/category-copy";
 import { categoryPath } from "@/lib/category-url";
 import { SITE_URL } from "@/lib/site";
@@ -54,7 +55,7 @@ function canonicalFor(filters: ProductListFilters, names: FilterNames): string {
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const filters = normalizeFilters(await searchParams);
-  const names = await getFilterNames(filters);
+  const names = await getCachedFilterNames(filters);
   const canonical = canonicalFor(filters, names);
 
   if (filters.q) {
@@ -97,7 +98,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 
 export default async function ProductsPage({ searchParams }: Props) {
   const filters = normalizeFilters(await searchParams);
-  const data = await getProductListData(filters);
+  const data = await getCachedProductListData(filters);
 
   const crumbs = [
     { name: "خانه", item: `${SITE_URL}/` },

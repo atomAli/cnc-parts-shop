@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { normalizeFa } from "@/lib/search";
-import { getSearchCandidates, rankProducts } from "@/lib/search-catalog";
+import { getCachedSearchCandidates, rankProducts } from "@/lib/search-catalog";
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -8,9 +8,9 @@ export async function GET(request: NextRequest) {
   const limit = Math.min(parseInt(searchParams.get("limit") || "8"), 20);
 
   const nq = normalizeFa(q);
-  if (!nq) return NextResponse.json([]);
+  if (nq.length < 2) return NextResponse.json([]);
 
-  const candidates = await getSearchCandidates({ active: true });
+  const candidates = await getCachedSearchCandidates({ active: true });
   const ranked = rankProducts(nq, candidates).slice(0, limit);
 
   return NextResponse.json(

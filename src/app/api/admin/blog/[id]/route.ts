@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { requireAdmin, unauthorized } from "@/lib/admin-auth";
 import prisma from "@/lib/prisma";
 import { slugifyBlogTitle } from "@/lib/blog-slug";
@@ -40,6 +40,7 @@ export async function PUT(req: NextRequest, { params }: Ctx) {
 
   revalidatePath("/blog");
   revalidatePath("/sitemap.xml");
+  revalidateTag("blog", "max");
 
   return NextResponse.json(post);
 }
@@ -52,5 +53,6 @@ export async function DELETE(_req: NextRequest, { params }: Ctx) {
   await prisma.blogPost.delete({ where: { id } });
   revalidatePath("/blog");
   revalidatePath("/sitemap.xml");
+  revalidateTag("blog", "max");
   return NextResponse.json({ ok: true });
 }

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { requireAdmin, unauthorized } from "@/lib/admin-auth";
 import prisma from "@/lib/prisma";
 
@@ -39,5 +40,6 @@ export async function POST(req: NextRequest) {
     },
   });
 
+  revalidateTag("catalog", "max");
   return NextResponse.json(category, { status: 201 });
 }

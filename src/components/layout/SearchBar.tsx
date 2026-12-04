@@ -35,7 +35,9 @@ export default function SearchBar({
   const wrapRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!query.trim()) {
+    const q = query.trim();
+    // یک حرف معمولاً نتیجهٔ مفیدی ندارد و فقط اسکن کاتالوگ را تکرار میکند.
+    if (q.length < 2) {
       setSuggestions([]);
       setOpen(false);
       return;
@@ -45,7 +47,7 @@ export default function SearchBar({
       setLoading(true);
       try {
         const res = await fetch(
-          `/api/products/suggestions?q=${encodeURIComponent(query.trim())}&limit=7`
+          `/api/products/suggestions?q=${encodeURIComponent(q)}&limit=7`
         );
         const data = await res.json();
         if (Array.isArray(data)) {

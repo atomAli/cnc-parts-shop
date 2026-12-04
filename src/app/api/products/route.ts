@@ -105,8 +105,22 @@ export async function GET(request: NextRequest) {
     const total = ranked.length;
     const pageProducts = ranked.slice(skip, skip + limit).map((r) => r.product);
 
+    // توضیحات در نتایج جستجو سنگین است؛ فقط برای همان صفحه خوانده میشود.
+    const descriptions = pageProducts.length
+      ? new Map(
+          (
+            await prisma.product.findMany({
+              where: { id: { in: pageProducts.map((p) => p.id) } },
+              select: { id: true, description: true },
+            })
+          ).map((p) => [p.id, p.description])
+        )
+      : new Map<string, string | null>();
+
     return NextResponse.json({
-      products: pageProducts.map(mapProduct),
+      products: pageProducts.map((p) =>
+        mapProduct({ ...p, description: descriptions.get(p.id) ?? null })
+      ),
       pagination: { total, page, limit, pages: Math.ceil(total / limit) },
     });
   }

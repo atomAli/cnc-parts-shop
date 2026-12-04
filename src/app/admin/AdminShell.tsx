@@ -87,7 +87,7 @@ export default function AdminLayout({
         .catch(() => {});
     };
     load();
-    const timer = setInterval(load, 60000);
+    const timer = setInterval(load, 300000);
     return () => clearInterval(timer);
   }, [session]);
 

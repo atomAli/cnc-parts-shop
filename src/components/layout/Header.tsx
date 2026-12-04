@@ -40,6 +40,23 @@ const services = [
   { name: "تعمیرات", slug: "repairs", href: "/repairs" },
 ];
 
+const BADGE_REFRESH_MS = 5 * 60 * 1000;
+
+/**
+ * با بارگذاری کامل صفحه، افکت هدر دوباره اجرا میشود. نگهداشتن زمان آخرین
+ * دریافت در sessionStorage مانع درخواست تکراری برای هر ناوبری میشود.
+ */
+function shouldRefreshBadge(key: string, force = false) {
+  try {
+    const last = Number(sessionStorage.getItem(key) || 0);
+    if (!force && Date.now() - last < BADGE_REFRESH_MS) return false;
+    sessionStorage.setItem(key, String(Date.now()));
+    return true;
+  } catch {
+    return true;
+  }
+}
+
 export default function Header() {
   const { data: session, status } = useSession();
   const itemCount = useCartStore((s) => s.getItemCount());
@@ -64,9 +81,10 @@ export default function Header() {
     }
     let cancelled = false;
 
-    const load = async () => {
+    const load = async (force = false) => {
       // وقتی تب در پس‌زمینه است، درخواست بی‌فایده نفرست
       if (typeof document !== "undefined" && document.hidden) return;
+      if (!shouldRefreshBadge("badge:admin-invoices", force)) return;
       try {
         const res = await fetch("/api/admin/invoices/badge", { cache: "no-store" });
         if (!res.ok) return;
@@ -76,11 +94,11 @@ export default function Header() {
     };
 
     load();
-    const timer = setInterval(load, 60000);
+    const timer = setInterval(() => load(true), BADGE_REFRESH_MS);
 
     // با برگشت کاربر به تب، فوراً تازه کن
     const onVisible = () => {
-      if (!document.hidden) load();
+      if (!document.hidden) load(true);
     };
     document.addEventListener("visibilitychange", onVisible);
 
@@ -99,8 +117,9 @@ export default function Header() {
     }
     let cancelled = false;
 
-    const load = async () => {
+    const load = async (force = false) => {
       if (typeof document !== "undefined" && document.hidden) return;
+      if (!shouldRefreshBadge("badge:edit-notices", force)) return;
       try {
         const res = await fetch("/api/pre-invoices/edits/badge", { cache: "no-store" });
         if (!res.ok) return;
@@ -110,15 +129,15 @@ export default function Header() {
     };
 
     load();
-    const timer = setInterval(load, 60000);
+    const timer = setInterval(() => load(true), BADGE_REFRESH_MS);
 
     const onVisible = () => {
-      if (!document.hidden) load();
+      if (!document.hidden) load(true);
     };
     document.addEventListener("visibilitychange", onVisible);
 
     // وقتی کاربر در پروفایل اعلان را دید، بلافاصله نشان را پاک کن
-    const onSeen = () => load();
+    const onSeen = () => load(true);
     window.addEventListener("profile-invoice-edits-seen", onSeen);
 
     return () => {

@@ -61,3 +61,5 @@ skills-lock.json
 /watermark-backup/
 /wm-preview/
 /watermark-package/
+
+.tavily/
