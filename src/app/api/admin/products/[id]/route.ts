@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { revalidateTag } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { requireAdmin, unauthorized } from "@/lib/admin-auth";
 import prisma from "@/lib/prisma";
 import { recordPriceChange } from "@/lib/price-history";
@@ -82,6 +82,10 @@ export async function PUT(
   });
 
   revalidateTag("catalog", "max");
+  // صفحهٔ محصول حالا هفت روز کش می‌شود؛ ویرایش ادمین باید فوراً دیده شود.
+  revalidatePath(`/products/${encodeURI(product.slug)}`);
+  revalidatePath("/sitemap.xml");
+  revalidatePath("/sitemap-images.xml");
   return NextResponse.json(updated);
 }
 
@@ -93,6 +97,10 @@ export async function DELETE(
   if (!session) return unauthorized();
 
   const { id } = await params;
+  const existing = await prisma.product.findUnique({
+    where: { id },
+    select: { slug: true },
+  });
 
   const orderItemCount = await prisma.orderItem.count({ where: { productId: id } });
   if (orderItemCount > 0) {
@@ -106,5 +114,8 @@ export async function DELETE(
   await prisma.product.delete({ where: { id } });
 
   revalidateTag("catalog", "max");
+  if (existing) revalidatePath(`/products/${encodeURI(existing.slug)}`);
+  revalidatePath("/sitemap.xml");
+  revalidatePath("/sitemap-images.xml");
   return NextResponse.json({ success: true });
 }

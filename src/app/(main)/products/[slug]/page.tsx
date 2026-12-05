@@ -10,7 +10,9 @@ interface Props {
   params: Promise<{ slug: string }>;
 }
 
-export const revalidate = 86400;
+// بازسازی روزانهٔ هزاران صفحهٔ محصول بخش زیادی از CPU ماهانه را می‌گرفت؛
+// تغییرات واقعی از پنل ادمین با revalidatePath فوراً اعمال می‌شوند.
+export const revalidate = 604800;
 export const dynamic = "force-static";
 
 async function getProduct(slug: string) {

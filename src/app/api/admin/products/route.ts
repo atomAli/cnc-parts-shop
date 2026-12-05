@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { revalidateTag } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { requireAdmin, unauthorized } from "@/lib/admin-auth";
 import prisma from "@/lib/prisma";
 import { recordPriceChange } from "@/lib/price-history";
@@ -131,5 +131,8 @@ export async function POST(req: NextRequest) {
   });
 
   revalidateTag("catalog", "max");
+  revalidatePath(`/products/${encodeURI(product.slug)}`);
+  revalidatePath("/sitemap.xml");
+  revalidatePath("/sitemap-images.xml");
   return NextResponse.json(product, { status: 201 });
 }

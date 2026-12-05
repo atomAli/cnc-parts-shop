@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { revalidateTag } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { requireAdmin, unauthorized } from "@/lib/admin-auth";
 import prisma from "@/lib/prisma";
 
@@ -44,6 +44,7 @@ export async function PUT(
   });
 
   revalidateTag("catalog", "max");
+  revalidatePath("/sitemap.xml");
   return NextResponse.json(category);
 }
 
@@ -74,5 +75,6 @@ export async function DELETE(
 
   await prisma.category.delete({ where: { id } });
   revalidateTag("catalog", "max");
+  revalidatePath("/sitemap.xml");
   return NextResponse.json({ success: true });
 }
