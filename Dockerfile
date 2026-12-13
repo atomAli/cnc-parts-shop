@@ -1,47 +1,43 @@
-# ---- deps ----
-FROM node:22-slim AS deps
+# مسیر جایگزین وقتی پلتفرم پارس‌پک نسخهٔ Node موردنیاز (۲۰.۱۹+ / ۲۲) را
+# ارائه نمی‌دهد. روی پلتفرم Next.js پارس‌پک نیازی به این فایل نیست.
+#
+# ساخت:
+#   docker build --build-arg DATABASE_URL="postgresql://..." -t shik .
+# اجرا:
+#   docker run -p 3000:3000 --env-file .env.production shik
+#
+# نکته: `next build` این پروژه به دیتابیس وصل می‌شود (خانه و وبلاگ در زمان
+# بیلد ساخته می‌شوند)، پس DATABASE_URL باید در زمان build هم در دسترس باشد.
+
+FROM node:24-bookworm-slim AS deps
 WORKDIR /app
-RUN apt-get update \
-  && apt-get install -y --no-install-recommends python3 make g++ \
-  && rm -rf /var/lib/apt/lists/*
+# تولید Prisma را به مرحلهٔ build موکول می‌کنیم تا لایهٔ نصب سریع بماند.
+ENV PRISMA_SKIP_POSTINSTALL_GENERATE=1
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN npm ci --no-audit --no-fund
 
-# ---- prisma client ----
-FROM node:22-slim AS prisma-gen
+FROM node:24-bookworm-slim AS builder
 WORKDIR /app
+ENV NEXT_TELEMETRY_DISABLED=1
+ARG DATABASE_URL
+ENV DATABASE_URL=$DATABASE_URL
 COPY --from=deps /app/node_modules ./node_modules
-COPY prisma ./prisma
-COPY prisma.config.ts ./
-RUN npx prisma generate
-
-# ---- build ----
-FROM node:22-slim AS builder
-WORKDIR /app
-COPY --from=deps /app/node_modules ./node_modules
-COPY --from=prisma-gen /app/node_modules/.prisma ./node_modules/.prisma
 COPY . .
-RUN npm run build
+RUN npx prisma generate
+RUN BUILD_STANDALONE=1 npm run build
 
-# ---- runtime ----
-FROM node:22-slim
-ENV NODE_ENV=production
-ENV TZ=Asia/Tehran
+FROM node:24-bookworm-slim AS runner
 WORKDIR /app
-
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/.next ./.next
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    PORT=3000 \
+    HOSTNAME=0.0.0.0 \
+    TZ=Asia/Tehran
 COPY --from=builder /app/public ./public
-COPY --from=builder /app/next.config.ts ./next.config.ts
-COPY --from=builder /app/package.json ./package.json
-COPY --from=builder /app/prisma ./prisma
-
-# initial data (DB + catalog images) baked in as seed
-COPY --from=builder /app/dev.db /opt/seed/dev.db
-COPY --from=builder /app/public/uploads /opt/seed/uploads
-
+COPY --from=builder --chown=node:node /app/.next/standalone ./
+COPY --from=builder --chown=node:node /app/.next/static ./.next/static
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
-RUN chmod +x /usr/local/bin/entrypoint.sh && mkdir -p /data
-
+RUN chmod +x /usr/local/bin/entrypoint.sh
+USER node
 EXPOSE 3000
 CMD ["/usr/local/bin/entrypoint.sh"]

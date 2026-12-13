@@ -1,14 +1,23 @@
 import type { Metadata } from "next";
-import { Vazirmatn } from "next/font/google";
-import { Analytics } from "@vercel/analytics/react";
+import localFont from "next/font/local";
 import "./globals.css";
 import Providers from "@/components/Providers";
 import FullPageNavigation from "@/components/FullPageNavigation";
 import { SITE_URL } from "@/lib/site";
 
-const vazir = Vazirmatn({
+/**
+ * فونت به‌صورت محلی سرو می‌شود (نه از next/font/google) تا بیلد روی سروری
+ * که به Google دسترسی ندارد (مثلاً دیتاسنتر ایران) شکست نخورد و فونت در
+ * زمان اجرا به دامنهٔ خارجی وابسته نباشد.
+ */
+const vazir = localFont({
+  src: "./fonts/Vazirmatn-Variable.woff2",
   variable: "--font-vazir",
-  subsets: ["arabic"],
+  weight: "100 900",
+  style: "normal",
+  display: "swap",
+  preload: true,
+  fallback: ["system-ui", "Tahoma", "Arial", "sans-serif"],
 });
 
 const siteUrl = SITE_URL;
@@ -89,7 +98,6 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col font-[var(--font-vazir)] bg-gray-50 text-gray-900">
         <FullPageNavigation />
         <Providers>{children}</Providers>
-        <Analytics />
       </body>
     </html>
   );

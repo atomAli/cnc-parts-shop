@@ -6,28 +6,54 @@ import type { NextConfig } from "next";
  * درخواست تابع اجرا می‌شود. کش CDN همان خروجی را برای درخواست‌های تکراری
  * (خزنده‌ها و ناوبری کاربران) بدون اجرای تابع برمی‌گرداند.
  *
- * بازهٔ ۵ دقیقه‌ای باعث می‌شد خزنده‌هایی مثل OAI-SearchBot که هر چند دقیقه
- * همهٔ صفحات را دوباره می‌خوانند، تقریباً هر بار رندر تازه را روی تابع
- * اجرا کنند. ۳۰ دقیقه تعداد بازسازی‌ها را چند برابر کم می‌کند؛ تغییرات
- * ادمین هم حداکثر نیم ساعت بعد در فهرست دیده می‌شوند (صفحهٔ جزئیات محصول
- * با revalidatePath فوراً به‌روز می‌شود).
+ * بازهٔ ۳۰ دقیقه‌ای تعداد بازسازی‌ها را کم می‌کند؛ تغییرات ادمین هم حداکثر
+ * نیم ساعت بعد در فهرست دیده می‌شوند (صفحهٔ جزئیات محصول با revalidatePath
+ * فوراً به‌روز می‌شود).
+ *
+ * دو هدر نوشته می‌شود تا هم روی Vercel (تا زمان مهاجرت) و هم پشت CDN
+ * استاندارد (Cloudflare) کار کند. هر دو فقط روی کش CDN اثر دارند و
+ * کش مرورگر کاربران را تغییر نمی‌دهند.
  */
 const LISTING_CACHE = "max-age=1800, stale-while-revalidate=3600";
 
+/** فقط با `BUILD_STANDALONE=1` فعال می‌شود؛ Vercel به این خروجی نیازی ندارد. */
+const standalone = process.env.BUILD_STANDALONE === "1";
+
 const nextConfig: NextConfig = {
+  ...(standalone
+    ? {
+        output: "standalone" as const,
+        // فایل‌های تولیدشده/موتور Prisma در خروجی standalone کپی شوند.
+        outputFileTracingIncludes: {
+          "/**": [
+            "./node_modules/.prisma/client/**/*",
+            "./node_modules/@prisma/client/**/*",
+          ],
+        },
+      }
+    : {}),
   async headers() {
     return [
       {
         source: "/category/:path*",
-        headers: [{ key: "Vercel-CDN-Cache-Control", value: LISTING_CACHE }],
+        headers: [
+          { key: "CDN-Cache-Control", value: LISTING_CACHE },
+          { key: "Vercel-CDN-Cache-Control", value: LISTING_CACHE },
+        ],
       },
       {
         source: "/products",
-        headers: [{ key: "Vercel-CDN-Cache-Control", value: LISTING_CACHE }],
+        headers: [
+          { key: "CDN-Cache-Control", value: LISTING_CACHE },
+          { key: "Vercel-CDN-Cache-Control", value: LISTING_CACHE },
+        ],
       },
       {
         source: "/brand/:path*",
-        headers: [{ key: "Vercel-CDN-Cache-Control", value: LISTING_CACHE }],
+        headers: [
+          { key: "CDN-Cache-Control", value: LISTING_CACHE },
+          { key: "Vercel-CDN-Cache-Control", value: LISTING_CACHE },
+        ],
       },
     ];
   },
