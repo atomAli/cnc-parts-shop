@@ -42,6 +42,8 @@ Blob یا دیسک محلی را پاک کند.
 - `RESEND_API_KEY` / `SITE_EMAIL` (اگر ایمیل فعال است)
 - `S3_ENDPOINT` / `S3_REGION` / `S3_BUCKET` / `S3_ACCESS_KEY_ID` /
   `S3_SECRET_ACCESS_KEY` / `S3_PUBLIC_URL`
+- `STAGING_NOINDEX=1` فقط روی اپ آزمایشی (در تب Build Variables) تا
+  `new.shik.app` در گوگل ایندکس نشود؛ روی production ست نشود.
 - `BLOB_*` فقط تا پایان مهاجرت تصاویر
 
 ## مرحلهٔ ۲ — سرویس‌های پارس‌پک

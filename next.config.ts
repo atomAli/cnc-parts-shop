@@ -34,6 +34,16 @@ const nextConfig: NextConfig = {
     : {}),
   async headers() {
     return [
+      // روی اپ آزمایشی (new.shik.app) متغیر Build با مقدار ۱ ست می‌شود تا
+      // نسخهٔ تکراری در گوگل ایندکس نشود. روی production خالی است.
+      ...(process.env.STAGING_NOINDEX === "1"
+        ? [
+            {
+              source: "/:path*",
+              headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+            },
+          ]
+        : []),
       {
         source: "/category/:path*",
         headers: [
