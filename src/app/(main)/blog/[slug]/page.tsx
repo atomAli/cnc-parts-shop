@@ -55,35 +55,41 @@ async function getPost(slug: string) {
 }
 
 export async function generateStaticParams() {
-  const posts = await prisma.blogPost.findMany({
-    where: { published: true },
-    select: { slug: true },
-  });
-  return posts.map((p) => ({ slug: p.slug }));
+  try {
+    const posts = await prisma.blogPost.findMany({
+      where: { published: true },
+      select: { slug: true },
+    });
+    return posts.map((p) => ({ slug: p.slug }));
+  } catch {
+    return [];
+  }
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const slug = decodeURIComponent((await params).slug);
-  const post = await getPost(slug);
-  if (!post) return {};
-
-  const path = `/blog/${encodeURI(post.slug)}`;
-  const description = post.excerpt || post.title;
-  const title = post.title;
-
-  return {
-    title,
-    description,
-    alternates: { canonical: path },
-    openGraph: {
+  try {
+    const post = await getPost(slug);
+    if (!post) return {};
+    const path = `/blog/${encodeURI(post.slug)}`;
+    const description = post.excerpt || post.title;
+    const title = post.title;
+    return {
       title,
       description,
-      url: `${SITE_URL}${path}`,
-      type: "article",
-      images: post.image ? [{ url: post.image }] : undefined,
-    },
-    robots: { index: true, follow: true },
-  };
+      alternates: { canonical: path },
+      openGraph: {
+        title,
+        description,
+        url: `${SITE_URL}${path}`,
+        type: "article",
+        images: post.image ? [{ url: post.image }] : undefined,
+      },
+      robots: { index: true, follow: true },
+    };
+  } catch {
+    return {};
+  }
 }
 
 export default async function BlogPostPage({ params }: Props) {
@@ -92,7 +98,12 @@ export default async function BlogPostPage({ params }: Props) {
     permanentRedirect(`/blog/${encodeURI(INTERACTIVE_SPINDLE_SLUG)}`);
   }
 
-  const post = await getPost(slug);
+  let post;
+  try {
+    post = await getPost(slug);
+  } catch {
+    notFound();
+  }
   if (!post) notFound();
 
   const path = `/blog/${encodeURI(post.slug)}`;

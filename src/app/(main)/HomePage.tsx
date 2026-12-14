@@ -158,10 +158,16 @@ function HeroBannerCard({ banner }: { banner: HeroBanner }) {
 }
 
 export default async function HomePage() {
-  const [recentProducts, heroBanner] = await Promise.all([
-    getRecentProducts(),
-    getHeroBanner(),
-  ]);
+  let recentProducts: RecentProduct[] = [];
+  let heroBanner: HeroBanner | null = null;
+  try {
+    [recentProducts, heroBanner] = await Promise.all([
+      getRecentProducts(),
+      getHeroBanner(),
+    ]);
+  } catch {
+    // اگر دیتابیس در زمان بیلد در دسترس نباشد، صفحه با محتوای ثابت رندر می‌شود.
+  }
 
   return (
     <div>
