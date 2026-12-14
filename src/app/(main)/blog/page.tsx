@@ -13,17 +13,28 @@ export const metadata: Metadata = {
 };
 
 export default async function BlogIndexPage() {
-  const posts = await prisma.blogPost.findMany({
-    where: { published: true },
-    orderBy: { createdAt: "desc" },
-    select: {
-      title: true,
-      slug: true,
-      excerpt: true,
-      image: true,
-      createdAt: true,
-    },
-  });
+  let posts: Array<{
+    title: string;
+    slug: string;
+    excerpt: string | null;
+    image: string | null;
+    createdAt: Date;
+  }> = [];
+  try {
+    posts = await prisma.blogPost.findMany({
+      where: { published: true },
+      orderBy: { createdAt: "desc" },
+      select: {
+        title: true,
+        slug: true,
+        excerpt: true,
+        image: true,
+        createdAt: true,
+      },
+    });
+  } catch {
+    // build بدون DB: صفحه خالی
+  }
 
   return (
     <div className="container-page py-8">
