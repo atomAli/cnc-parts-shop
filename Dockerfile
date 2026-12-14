@@ -14,13 +14,17 @@ WORKDIR /app
 # تولید Prisma را به مرحلهٔ build موکول می‌کنیم تا لایهٔ نصب سریع بماند.
 ENV PRISMA_SKIP_POSTINSTALL_GENERATE=1
 COPY package.json package-lock.json ./
-RUN npm ci --no-audit --no-fund
+# وابستگی‌های dev فقط برای بیلد/ابزار لازم نیستند (مثل better-sqlite3 native).
+RUN npm ci --omit=dev --no-audit --no-fund
 
 FROM node:24-bookworm-slim AS builder
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 ARG DATABASE_URL
 ENV DATABASE_URL=$DATABASE_URL
+# پکیج‌های dev برای prisma generate و بیلد Next لازم‌اند.
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npx prisma generate
